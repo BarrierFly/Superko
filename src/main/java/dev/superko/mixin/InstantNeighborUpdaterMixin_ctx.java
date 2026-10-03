@@ -15,9 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Update-context tagging for the vanilla instant (recursive) updater — used by client
- * worlds, and on the server when Carpet-TIS-Addition's instantBlockUpdaterReintroduced
- * swaps it in (§6.1). Both entry points funnel into the tagged methods.
+ * Update-context tagging for the vanilla instant (recursive) updater — vanilla 1.19.4 never
+ * instantiates it (both sides use the collecting updater), but Carpet-TIS-Addition's
+ * instantBlockUpdaterReintroduced swaps the whole {@code Level.neighborUpdater} field to it
+ * (§6.1). Both entry points funnel into the tagged methods.
  */
 @Mixin(InstantNeighborUpdater.class)
 public abstract class InstantNeighborUpdaterMixin_ctx {

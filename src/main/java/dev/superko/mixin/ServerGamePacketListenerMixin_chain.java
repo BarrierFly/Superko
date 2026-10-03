@@ -5,6 +5,7 @@ import dev.superko.core.SuperkoJudge;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCommandBlockPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -18,7 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * One chain per handled packet (§5.1 row 1), covering the handlers that can change blocks:
- * dig/place/use/interact and chat commands (/setblock, /fill, ...).
+ * dig/place/use/interact, chat commands (/setblock, /fill, ...) and the command-block mode
+ * switch (handleSetCommandBlock calls Level.setBlock with flags 2 when the mode changes).
  *
  * <p>These handlers first hop from the network thread onto the server thread (via
  * {@code PacketUtils.ensureRunningOnSameThread}, which exits by exception). On the network
@@ -91,6 +93,16 @@ public abstract class ServerGamePacketListenerMixin_chain {
 
     @Inject(method = "handleChatCommand", at = @At("RETURN"))
     private void superko$endChatCommand(ServerboundChatCommandPacket packet, CallbackInfo ci) {
+        superko$end();
+    }
+
+    @Inject(method = "handleSetCommandBlock", at = @At("HEAD"))
+    private void superko$beginSetCommandBlock(ServerboundSetCommandBlockPacket packet, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handleSetCommandBlock", at = @At("RETURN"))
+    private void superko$endSetCommandBlock(ServerboundSetCommandBlockPacket packet, CallbackInfo ci) {
         superko$end();
     }
 }

@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -44,6 +45,7 @@ public final class SuperkoConfig {
             if (Files.exists(path)) {
                 SuperkoConfig read = GSON.fromJson(Files.readString(path), SuperkoConfig.class);
                 instance = read != null ? read : new SuperkoConfig();
+                instance.normalize();
             } else {
                 instance = new SuperkoConfig();
                 save();
@@ -53,6 +55,23 @@ public final class SuperkoConfig {
             instance = new SuperkoConfig();
         }
         apply();
+    }
+
+    /**
+     * Gson only fills the fields present in the JSON; an explicit {@code null} lands in the
+     * field as null. {@link #apply()} would throw on those (Set.copyOf rejects null lists
+     * and null elements), and that would escape load()'s defaults-on-error catch and abort
+     * mod init — so sanitize the deserialized instance before anything reads it.
+     */
+    private void normalize() {
+        if (logLevel == null) {
+            logLevel = "console";
+        }
+        if (exemptBlocks == null) {
+            exemptBlocks = new ArrayList<>();
+        } else {
+            exemptBlocks.removeIf(Objects::isNull);
+        }
     }
 
     public static synchronized void save() {
