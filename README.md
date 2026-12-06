@@ -2,18 +2,13 @@
 
 **English** | [中文](#中文)
 
-A server-side Fabric mod that stops instantaneous block-update loops ("global sameness" loops) instead of letting them crash the server (pre-1.19) or silently break contraptions (1.19+).
+~1000 words, 5~7 min to read.
 
-## The problem
-
-Block changes in Minecraft propagate through instantaneous neighbor updates. A contraption whose update chain reaches a configuration it has seen before in the same chain — with no randomness involved — repeats forever:
-
-- Before 1.19 the recursion ends in a `StackOverflowError` crash.
-- Since 1.19 the vanilla manual update stack silently **skips** all further updates once 512 chained updates are reached — the machine just quietly stops working.
+A server-side Fabric mod that stops instantaneous block-update loops ("global sameness" loops) instead of letting them enter an infinite loop.
 
 ## What this mod does
 
-Named after the *superko* (禁全同, "forbidden to repeat the whole board position") rule of Go. During an instantaneous update chain, whenever a block tries to change state, the mod computes the post-change configuration of **every block the chain has touched so far**. The change is rejected — before it is written to the world, so none of its updates are ever emitted — if and only if:
+Named after the *superko* (禁全同, "forbidden to repeat the whole board position") rule of Go. During an instantaneous update chain, whenever a block tries to change state, the mod computes the post-change configuration of **every block the chain has touched so far**. The change is rejected if and only if:
 
 1. that configuration is **exactly identical** to an earlier moment of the same chain (same set of touched blocks and same states — never compared on the intersection), **and**
 2. the very **same action** (same block, same update context — self / neighbor / shape-face — same flags, same resulting state) produced both configurations.
@@ -31,7 +26,7 @@ After a rejection, further identical attempts from that block in the same chain 
 - **Update contexts** (self / neighbor / shape-face) are tagged on the vanilla updater classes — both the 1.19+ manual stack (`CollectingNeighborUpdater`) and the instant/recursive one (`InstantNeighborUpdater`, unused by vanilla 1.19.4 but swapped in wholesale by TIS-Addition's `instantBlockUpdaterReintroduced`).
 - **Snapshots** are compared via a Zobrist-style rolling hash first, and every recorded moment is indexed by its hash, so a candidate is matched in O(1) rather than by scanning the chain history. A moment's configuration is reconstructed on demand from per-position write histories, so recording a change costs a few words instead of a full configuration copy. Moments store the action that produced them, which is what makes "same configuration, same action" decidable.
 
-## Known limitations (read this)
+## Known limitations
 
 - **Strict rule.** Like in Go, a chain that *ever* revisits a configuration gets clipped, even if it would have diverged one beat later. In rare cases this can stop a contraption that vanilla would have let converge.
 - **Performance caps.** 65536 touched blocks and 65536 recorded moments per chain, plus a budget for full configuration comparisons; beyond any of them the rest of the chain is passed through unjudged (with a console warning, and `/superko status` counts "chains given up"). Very large loop structures may still not be protected, and update-storm-scale chains are beyond this mod.
@@ -39,7 +34,7 @@ After a rejection, further identical attempts from that block in the same chain 
 - Only block states are compared; entity changes are not part of the snapshot.
 - `setBlock` calls with no update flags (e.g. structure placement, flags `2|16`) are recorded but never rejected — they cannot cascade.
 - **Unjudged entry points.** Server console / RCON commands and `/schedule`d functions run outside any chain and are never judged; their update cascades fall back to vanilla behavior (silent 512-update skip or crash, depending on game version). Command-block *mode switching* is judged; the commands a command block runs are judged inside its block entity chain.
-- **Mid-chain exceptions.** Vanilla never catches exceptions inside a chain (they crash the tick), but if another mod catches one, the rest of that chain may run with stale update-context tags. That can delay a rejection by a few loop rounds — it does not disable the rule, and the per-chain caps bound the cost.
+- **Mid-chain exceptions.** If Vanilla or another mod catches  an exception inside a chain, the rest of that chain may run with stale update-context tags. That can delay a rejection by a few loop rounds — it does not disable the rule, and the per-chain caps bound the cost.
 
 ## Commands & config
 
@@ -92,18 +87,13 @@ Version management is set up with [Stonecutter](https://stonecutter.kikugie.dev/
 
 # 中文
 
-一个服务端 Fabric Mod：不再让瞬时方块更新中的"全局同型"（全同）死循环崩服（1.19 之前）或悄悄毁掉装置（1.19 起），而是直接掐断。
+约 1400 字，阅读需 6~8 分钟。
 
-## 问题背景
-
-方块变化会通过邻居更新瞬时级联传播。如果更新链走到某一步时，链内所有方块的状态与链中先前某一时刻完全一致，而瞬时行为又没有随机性，装置就会以完全相同的模式无限循环：
-
-- 1.19 之前：递归调用栈溢出，`StackOverflowError` 崩服；
-- 1.19 起：原版手工更新栈在累计 512 次链式更新后**静默跳略**后续更新，装置默默坏掉。
+一个服务端 Fabric Mod：不再让瞬时方块更新中的"全局同型"（全同）形成死循环，而是直接掐断。
 
 ## 工作原理
 
-名字来自围棋的"禁全同"规则。在一个瞬时更新链内，每当某方块尝试改变状态，Mod 计算**改动后链内已触及的所有方块**的配置；当且仅当满足以下两条时拒绝执行（在写入世界之前拦截，因此其引发的更新天然不会放出）：
+名字来自围棋的"禁全同"规则。在一个瞬时更新链内，每当某方块尝试改变状态，Mod 计算**改动后链内已触及的所有方块**的配置；当且仅当满足以下两条时拒绝执行：
 
 1. 该配置与链中**先前某一时刻完全相同**（触及方块集合与各状态都一致——绝不在交集上比较），**且**
 2. 两次得到相同配置的是**同一个动作**（同一个方块、同样的更新上下文——自身逻辑/邻居更新/形状更新（含面）——同样的 flags、同样的目标状态）。
@@ -121,7 +111,7 @@ Version management is set up with [Stonecutter](https://stonecutter.kikugie.dev/
 - **更新上下文**（自身逻辑/邻居更新/形状更新含面）打标在原版更新器类上——1.19+ 的手工栈（`CollectingNeighborUpdater`）与即时递归更新器（`InstantNeighborUpdater`，1.19.4 原版并未使用，但 TIS-Addition 的 `instantBlockUpdaterReintroduced` 会整体替换为它）两代全覆盖。
 - **快照比较**先用 Zobrist 风格滚动哈希排除，且每个时刻都按哈希建索引——候选构型 O(1) 命中，不再线性扫描链内历史；命中后用**每方块写入历史**按需重建该时刻的构型，因此记录一次改动只需几个字，而不是整份构型拷贝。每个时刻都记录产生它的动作，"同构型 + 同动作"因此可判定。
 
-## 已知限制（务必阅读）
+## 已知限制
 
 - **严格判定。** 与围棋规则一样：链内只要出现过全同即拒绝该次动作，即使之后本可发散。极端情况下可能干预原版本可正常收敛的装置。
 - **性能上限。** 每条链最多记录 65536 个触及方块与 65536 个时刻，另有全量构型比对的预算；任一超限后本链放行不再判定（控制台警告一次，`/superko status` 里的 "chains given up" 计数可见）。超大死循环结构仍可能防不住，更新量极大时本 Mod 自身也可能先出问题。
@@ -129,7 +119,7 @@ Version management is set up with [Stonecutter](https://stonecutter.kikugie.dev/
 - 只比较方块状态；实体的创建/移除/更改不进快照。
 - 不带更新 flag 的 `setBlock`（如结构放置，flags `2|16`）只记录、不拒绝——它们无法形成瞬时循环。
 - **未判定的入口。** 服务器控制台 / RCON 命令与 `/schedule` 计划的函数不在任何链内运行，不会被判定，其更新级联回落原版行为（按游戏版本表现为 512 深度静默跳略或崩服）。命令方块的**模式切换**会判定；命令方块执行的命令在它自己的方块实体链内判定。
-- **链内异常。** 原版不会在链内捕获异常（异常直接崩掉刻循环），但若其它 mod 捕获了链内异常，该链剩余部分可能在失真的更新上下文标签下继续判定——表现为拦截可能推迟数轮循环，规则不会因此失效，且单链性能上限会兜住开销。
+- **链内异常。**若原版或其它 mod 捕获了链内异常，该链剩余部分可能在失真的更新上下文标签下继续判定——表现为拦截可能推迟数轮循环，规则不会因此失效，且单链性能上限会兜住开销。
 
 ## 命令与配置
 
