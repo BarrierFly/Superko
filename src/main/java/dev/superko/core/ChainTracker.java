@@ -160,17 +160,23 @@ final class ChainTracker {
             if (momentSize.getInt(moment) != candidateSize) {
                 continue;
             }
+            // Action filter FIRST: rejection requires "same configuration AND same producing
+            // action", so a moment produced by a different action can never qualify regardless
+            // of its configuration. Checking the cheap action key before the O(touched) full
+            // comparison eliminates the pathological "configuration recurs but the action never
+            // matches" cost entirely; a genuine loop still matches on its first comparison.
+            // Semantics are unchanged — only the order of the two conjuncts is swapped.
+            if (momentActor.getLong(moment) != pos
+                    || momentCtx.getInt(moment) != ctx
+                    || momentFlags.getInt(moment) != flags) {
+                continue;
+            }
             if (verificationChecks + touched.size() > maxVerifications) {
                 enterBypass("verification budget (" + verificationChecks + " key comparisons)");
                 return NO_MOMENT;
             }
             verificationChecks += touched.size();
-            if (!matchesMoment(moment, pos, newId)) {
-                continue;
-            }
-            if (momentActor.getLong(moment) == pos
-                    && momentCtx.getInt(moment) == ctx
-                    && momentFlags.getInt(moment) == flags) {
+            if (matchesMoment(moment, pos, newId)) {
                 return moment;
             }
         }

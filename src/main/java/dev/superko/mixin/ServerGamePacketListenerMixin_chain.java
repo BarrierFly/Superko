@@ -3,8 +3,14 @@ package dev.superko.mixin;
 import dev.superko.core.ChainType;
 import dev.superko.core.SuperkoJudge;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundJigsawGeneratePacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCommandBlockPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -18,9 +24,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * One chain per handled packet (§5.1 row 1), covering the handlers that can change blocks:
- * dig/place/use/interact, chat commands (/setblock, /fill, ...) and the command-block mode
- * switch (handleSetCommandBlock calls Level.setBlock with flags 2 when the mode changes).
+ * One chain per handled packet (§5.1 row 1), covering the handlers that can synchronously
+ * change blocks: dig/place/use/interact, chat commands (/setblock, /fill, ...), the
+ * command-block mode switch, player/vehicle movement (frost walker, trampling, powder snow,
+ * bed occupancy via action states), container clicks/buttons (lectern) and jigsaw generation.
+ * Handlers that only touch inventories, block-entity data or chat never call setBlock and need
+ * no chain; command execution itself is additionally covered by the Commands.performCommand
+ * funnel (console/RCON/scheduled functions).
  *
  * <p>These handlers first hop from the network thread onto the server thread (via
  * {@code PacketUtils.ensureRunningOnSameThread}, which exits by exception). On the network
@@ -103,6 +113,71 @@ public abstract class ServerGamePacketListenerMixin_chain {
 
     @Inject(method = "handleSetCommandBlock", at = @At("RETURN"))
     private void superko$endSetCommandBlock(ServerboundSetCommandBlockPacket packet, CallbackInfo ci) {
+        superko$end();
+    }
+
+    // Movement: frost-walker ice, farmland/turtle-egg trampling, powder snow, dripleaf tilt,
+    // pointed-dripstone/frogspawn landing — all synchronous block changes driven by move().
+    @Inject(method = "handleMovePlayer", at = @At("HEAD"))
+    private void superko$beginMovePlayer(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handleMovePlayer", at = @At("RETURN"))
+    private void superko$endMovePlayer(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+        superko$end();
+    }
+
+    @Inject(method = "handleMoveVehicle", at = @At("HEAD"))
+    private void superko$beginMoveVehicle(ServerboundMoveVehiclePacket packet, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handleMoveVehicle", at = @At("RETURN"))
+    private void superko$endMoveVehicle(ServerboundMoveVehiclePacket packet, CallbackInfo ci) {
+        superko$end();
+    }
+
+    // Container interactions can change blocks (e.g. taking the book from a lectern).
+    @Inject(method = "handleContainerClick", at = @At("HEAD"))
+    private void superko$beginContainerClick(ServerboundContainerClickPacket packet, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handleContainerClick", at = @At("RETURN"))
+    private void superko$endContainerClick(ServerboundContainerClickPacket packet, CallbackInfo ci) {
+        superko$end();
+    }
+
+    @Inject(method = "handleContainerButtonClick", at = @At("HEAD"))
+    private void superko$beginContainerButtonClick(ServerboundContainerButtonClickPacket packet, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handleContainerButtonClick", at = @At("RETURN"))
+    private void superko$endContainerButtonClick(ServerboundContainerButtonClickPacket packet, CallbackInfo ci) {
+        superko$end();
+    }
+
+    // Player action states: sleeping sets/clears a bed's OCCUPIED block state.
+    @Inject(method = "handlePlayerCommand", at = @At("HEAD"))
+    private void superko$beginPlayerCommand(ServerboundPlayerCommandPacket packet, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handlePlayerCommand", at = @At("RETURN"))
+    private void superko$endPlayerCommand(ServerboundPlayerCommandPacket packet, CallbackInfo ci) {
+        superko$end();
+    }
+
+    // Jigsaw structure generation places blocks synchronously.
+    @Inject(method = "handleJigsawGenerate", at = @At("HEAD"))
+    private void superko$beginJigsawGenerate(ServerboundJigsawGeneratePacket packet, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handleJigsawGenerate", at = @At("RETURN"))
+    private void superko$endJigsawGenerate(ServerboundJigsawGeneratePacket packet, CallbackInfo ci) {
         superko$end();
     }
 }

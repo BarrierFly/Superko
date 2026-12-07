@@ -16,20 +16,6 @@ public final class SuperkoHooks {
     private SuperkoHooks() {
     }
 
-    /**
-     * Per-call marker handed from the HEAD judge to the write hook. A single slot is
-     * enough: the recorded write happens before any nested setBlock can run, and the
-     * marker is cleared at the start of every judge call, so stale markers cannot leak.
-     */
-    private static final class WriteMark {
-        boolean judged;
-        long pos;
-        int flags;
-        int ctx;
-    }
-
-    private static final ThreadLocal<WriteMark> WRITE = ThreadLocal.withInitial(WriteMark::new);
-
     /** Log origin label for a server level, shared by the chain-boundary mixins. */
     public static String originOf(ServerLevel level) {
         return level.dimension().location().toString();
@@ -41,8 +27,6 @@ public final class SuperkoHooks {
      * @return true when the change must be rejected (the mixin cancels the setBlock)
      */
     public static boolean judgeSetBlock(Level level, BlockPos pos, BlockState newState, int flags) {
-        WriteMark mark = WRITE.get();
-        mark.judged = false;
         if (level.isClientSide || !SuperkoJudge.enabled) {
             return false;
         }
@@ -54,15 +38,15 @@ public final class SuperkoHooks {
         if (oldState == newState) {
             return false;
         }
-        if (SuperkoConfig.isExempt(oldState.getBlock()) || SuperkoConfig.isExempt(newState.getBlock())) {
-            return false;
-        }
-        boolean reject = SuperkoJudge.beforeSetBlock(pos.asLong(), Block.getId(oldState), Block.getId(newState), flags);
-        if (!reject) {
-            mark.judged = true;
-            mark.pos = pos.asLong();
-            mark.flags = flags;
-            mark.ctx = SuperkoJudge.currentContext();
+        // Exempt blocks are recorded but never rejected (the core treats them as record-only),
+        // so the snapshot stays global; exemption only suppresses rejection of that block.
+        boolean exempt = SuperkoConfig.isExempt(oldState.getBlock()) || SuperkoConfig.isExempt(newState.getBlock());
+        boolean reject = SuperkoJudge.beforeSetBlock(pos.asLong(), Block.getId(oldState), Block.getId(newState), flags, exempt);
+        if (!reject && SuperkoJudge.hasActiveChain()) {
+            // Push a per-call mark; the record hook pops it. A stack survives the nested
+            // setBlock calls that onRemove/onPlace may run before this call's record point.
+            // Out-of-chain changes are never recorded, so no mark is pushed for them.
+            SuperkoJudge.pushWriteMark(pos.asLong(), flags, SuperkoJudge.currentContext());
         }
         return reject;
     }
@@ -70,16 +54,36 @@ public final class SuperkoHooks {
     /**
      * Called by the mixin at the {@code getBlockState(pos)} call inside
      * {@code Level.setBlock}, which vanilla only reaches on the success path (right after
-     * the chunk write, before the update dispatch). Records the actual world state for
-     * every judged change.
+     * the chunk write). Pops this call's write mark and records the actual world state.
      */
     public static void recordJudgedWrite(Level level, BlockPos pos) {
-        WriteMark mark = WRITE.get();
-        if (!mark.judged) {
+        SuperkoJudge.Mark mark = SuperkoJudge.popWriteMark(pos.asLong());
+        if (mark == null) {
             return;
         }
-        mark.judged = false;
         BlockState actual = level.getBlockState(pos);
         SuperkoJudge.afterSetBlock(mark.pos, Block.getId(actual), mark.flags, mark.ctx);
+    }
+
+    /**
+     * Command-chain boundary for {@code Commands.performCommand}: covers console, RCON and
+     * scheduled/tick functions (which run outside any other chain). Commands nested in an
+     * existing chain keep that chain. The origin is the executing level's dimension.
+     */
+    public static void beginCommandChain(net.minecraft.commands.CommandSourceStack source) {
+        String origin = "";
+        try {
+            ServerLevel level = source.getLevel();
+            if (level != null) {
+                origin = originOf(level);
+            }
+        } catch (Throwable ignored) {
+            // source without a level (should not happen for block-changing commands)
+        }
+        SuperkoJudge.beginCommandChain(origin);
+    }
+
+    public static void endCommandChain() {
+        SuperkoJudge.endCommandChain();
     }
 }

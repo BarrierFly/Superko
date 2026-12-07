@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SuperkoJudgeAgreementTest {
     private static final int[] FLAG_SETS = {2, 3, 11, 18};
 
-    private record Change(long pos, int newId, int flags, int ctx) {
+    private record Change(long pos, int newId, int flags, int ctx, boolean exempt) {
     }
 
     private record Agreement(int rejections, int mismatches, String details) {
@@ -58,7 +58,8 @@ class SuperkoJudgeAgreementTest {
                         pack(random.nextInt(positionCount), 64, 0),
                         random.nextInt(4),
                         FLAG_SETS[random.nextInt(FLAG_SETS.length)],
-                        random.nextInt(3)));
+                        random.nextInt(3),
+                        random.nextInt(8) == 0));
             }
             Agreement agreement = runBoth(changes);
             decisions += length;
@@ -77,7 +78,7 @@ class SuperkoJudgeAgreementTest {
         int length = positionCount * 16;
         List<Change> changes = new ArrayList<>(length);
         for (int i = 0; i < length; i++) {
-            changes.add(new Change(pack(i % positionCount, 64, 0), (i / positionCount) % 2, 3, 1));
+            changes.add(new Change(pack(i % positionCount, 64, 0), (i / positionCount) % 2, 3, 1, false));
         }
         Agreement agreement = runBoth(changes);
         assertEquals(0, agreement.mismatches(), agreement::details);
@@ -95,7 +96,7 @@ class SuperkoJudgeAgreementTest {
         int length = 8_000;
         List<Change> changes = new ArrayList<>(length);
         for (int i = 0; i < length; i++) {
-            changes.add(new Change(pack(i % positionCount, 64, 0), 1000 + i, 3, 1));
+            changes.add(new Change(pack(i % positionCount, 64, 0), 1000 + i, 3, 1, false));
         }
         Agreement agreement = runBoth(changes);
         assertEquals(0, agreement.mismatches(), agreement::details);
@@ -116,13 +117,13 @@ class SuperkoJudgeAgreementTest {
             Change change = changes.get(i);
             int old = oracle.worldValue(change.pos());
 
-            boolean expected = oracle.before(change.pos(), old, change.newId(), change.flags(), change.ctx());
+            boolean expected = oracle.before(change.pos(), old, change.newId(), change.flags(), change.ctx(), change.exempt());
 
             boolean pushed = change.ctx() != UpdateContext.SELF;
             if (pushed) {
                 SuperkoJudge.pushContext(change.ctx());
             }
-            boolean actual = SuperkoJudge.beforeSetBlock(change.pos(), old, change.newId(), change.flags());
+            boolean actual = SuperkoJudge.beforeSetBlock(change.pos(), old, change.newId(), change.flags(), change.exempt());
             if (actual && pushed) {
                 SuperkoJudge.popContext();
             }

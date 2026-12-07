@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockEventData;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.Fluid;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -46,6 +47,22 @@ public abstract class ServerLevelMixin_chain {
 
     @Inject(method = "doBlockEvent", at = @At("RETURN"))
     private void superko$endBlockEvent(BlockEventData event, CallbackInfoReturnable<Boolean> cir) {
+        SuperkoJudge.endChain();
+    }
+
+    /**
+     * Per-chunk tick chain: {@code tickChunk} drives random ticks (block + fluid), precipitation
+     * (snow/ice accumulation, cauldron filling) and lightning block changes — all of which can
+     * synchronously change blocks and previously ran outside any chain. One chain per chunk tick
+     * bounds them; these are independent progressive events, so grouping them per chunk is safe.
+     */
+    @Inject(method = "tickChunk", at = @At("HEAD"))
+    private void superko$beginChunkTick(LevelChunk chunk, int randomTickSpeed, CallbackInfo ci) {
+        SuperkoJudge.beginChain(ChainType.CHUNK_TICK, SuperkoHooks.originOf((ServerLevel) (Object) this));
+    }
+
+    @Inject(method = "tickChunk", at = @At("RETURN"))
+    private void superko$endChunkTick(LevelChunk chunk, int randomTickSpeed, CallbackInfo ci) {
         SuperkoJudge.endChain();
     }
 }

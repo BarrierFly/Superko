@@ -46,12 +46,12 @@ final class SpecificationOracle {
     }
 
     /** @return true when the specification rejects the change */
-    boolean before(long pos, int oldId, int newId, int flags, int ctx) {
+    boolean before(long pos, int oldId, int newId, int flags, int ctx, boolean exempt) {
         if (!active || oldId == newId) {
             return false;
         }
-        if ((flags & 1) == 0 && (flags & 16) != 0) {
-            return false; // Q8: recorded, never rejected
+        if (exempt || ((flags & 1) == 0 && (flags & 16) != 0)) {
+            return false; // record-only: exempt blocks and Q8 no-update flags are recorded, never rejected
         }
         long actionKey = (pos * 31) ^ UpdateContext.packActionKey(ctx, flags, newId);
         if (rejected.contains(actionKey)) {

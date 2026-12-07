@@ -26,8 +26,35 @@ public final class SuperkoJudge {
 
     private static final ThreadLocal<ArrayDeque<Scope>> CHAINS = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<CtxStack> CONTEXTS = ThreadLocal.withInitial(CtxStack::new);
+    /**
+     * Per-call write marks, LIFO. The HEAD judge pushes one for every change that will reach
+     * the post-write record hook; the record hook pops the mark belonging to its own call.
+     * A stack (not a single slot) is required because {@code LevelChunk.setBlockState} runs
+     * {@code onRemove}/{@code onPlace} <em>before</em> the outer record point, and those can
+     * synchronously nest further {@code setBlock} calls (redstone wire, tripwire hooks, ...).
+     * Each nested call pushes/pops its own mark, so the outer mark survives. {@link
+     * #popWriteMark} additionally discards any stale top marks whose position differs (a
+     * judged call that never reached its record point, e.g. an exception), so the stack
+     * self-heals instead of silently mis-attributing records.
+     */
+    private static final ThreadLocal<ArrayDeque<Mark>> MARKS = ThreadLocal.withInitial(ArrayDeque::new);
+    /** Ownership flags for nested command execution; only the outermost command starts a chain. */
+    private static final ThreadLocal<ArrayDeque<Boolean>> COMMAND_OWNED = ThreadLocal.withInitial(ArrayDeque::new);
 
     private SuperkoJudge() {
+    }
+
+    /** Immutable per-call record marker: packed position plus the flags/context captured at HEAD. */
+    public static final class Mark {
+        public final long pos;
+        public final int flags;
+        public final int ctx;
+
+        Mark(long pos, int flags, int ctx) {
+            this.pos = pos;
+            this.flags = flags;
+            this.ctx = ctx;
+        }
     }
 
     static final class Scope {
@@ -75,6 +102,7 @@ public final class SuperkoJudge {
             // suppression exception unwound through it) — discard the stale state.
             stack.clear();
             CONTEXTS.get().reset();
+            resetCallState();
         }
         stack.push(new Scope(type, origin));
         chainsStarted++;
@@ -90,6 +118,62 @@ public final class SuperkoJudge {
             }
         }
         CONTEXTS.get().reset();
+        if (stack.isEmpty()) {
+            // Outermost chain ended: drop any leaked per-call marks / command ownership flags.
+            resetCallState();
+        }
+    }
+
+    /** Clears per-call auxiliary state (write marks, command ownership) at chain boundaries. */
+    private static void resetCallState() {
+        MARKS.get().clear();
+        COMMAND_OWNED.get().clear();
+    }
+
+    // ---- per-call write marks (called from the hooks layer) ----
+
+    /** True when a chain is active on this thread; out-of-chain changes are never recorded. */
+    public static boolean hasActiveChain() {
+        return !CHAINS.get().isEmpty();
+    }
+
+    public static void pushWriteMark(long pos, int flags, int ctx) {
+        MARKS.get().push(new Mark(pos, flags, ctx));
+    }
+
+    /**
+     * Pops the mark for the setBlock call now reaching its record hook. Stale top marks left
+     * by calls that never reached their record point (position mismatch) are discarded, so a
+     * leak self-heals rather than mis-attributing the record. Returns null when none matches.
+     */
+    public static Mark popWriteMark(long pos) {
+        ArrayDeque<Mark> marks = MARKS.get();
+        while (!marks.isEmpty() && marks.peek().pos != pos) {
+            marks.pop();
+        }
+        return marks.isEmpty() ? null : marks.pop();
+    }
+
+    // ---- command chains (console / RCON / scheduled functions; called from the hooks layer) ----
+
+    /**
+     * Starts a COMMAND chain only for the outermost command execution. Commands nested inside
+     * an existing chain (command-block block-entity tick, chat-command packet, an enclosing
+     * function) keep that chain instead of starting a new one.
+     */
+    public static void beginCommandChain(String origin) {
+        boolean owned = CHAINS.get().isEmpty();
+        if (owned) {
+            beginChain(ChainType.COMMAND, origin);
+        }
+        COMMAND_OWNED.get().push(owned);
+    }
+
+    public static void endCommandChain() {
+        ArrayDeque<Boolean> owned = COMMAND_OWNED.get();
+        if (!owned.isEmpty() && owned.pop()) {
+            endChain();
+        }
     }
 
     // ---- update context tagging (called from mixins) ----
@@ -117,7 +201,7 @@ public final class SuperkoJudge {
      *
      * @return true if the change must be rejected (the caller cancels the setBlock)
      */
-    public static boolean beforeSetBlock(long pos, int oldId, int newId, int flags) {
+    public static boolean beforeSetBlock(long pos, int oldId, int newId, int flags, boolean exempt) {
         Scope scope = CHAINS.get().peek();
         if (scope == null) {
             return false;
@@ -132,17 +216,21 @@ public final class SuperkoJudge {
         if (t.bypass) {
             return false; // caps blown: pass through unrecorded and unjudged
         }
-        judgedSetBlocks++;
         int ctx = CONTEXTS.get().top();
-        if ((flags & 1) == 0 && (flags & 16) != 0) {
-            // Q8: flag sets like 2|16 (structure placement) emit no neighbor/shape updates,
-            // so they cannot form an instantaneous loop. They are still recorded (by the
-            // write hook), but never rejected.
+        if (exempt || ((flags & 1) == 0 && (flags & 16) != 0)) {
+            // Record-only, never rejected:
+            //  - exempt blocks: still recorded so the snapshot stays GLOBAL (excluding them
+            //    could make two genuinely different configurations look identical and wrongly
+            //    reject a non-exempt block); exemption only suppresses rejection.
+            //  - Q8: flag sets like 2|16 (structure placement) emit no neighbor/shape updates,
+            //    so they cannot form an instantaneous loop.
             if (SuperkoLog.isDebug()) {
-                SuperkoLog.debug(trace(pos, oldId, newId, ctx, flags, t, "judge: record-only (no update flags)"));
+                SuperkoLog.debug(trace(pos, oldId, newId, ctx, flags, t,
+                        "judge: record-only (" + (exempt ? "exempt" : "no update flags") + ")"));
             }
             return false;
         }
+        judgedSetBlocks++;
         long actionKey = UpdateContext.packActionKey(ctx, flags, newId);
         if (t.isRejected(pos, actionKey)) {
             rejectedSetBlocks++;
