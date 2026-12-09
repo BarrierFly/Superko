@@ -34,14 +34,14 @@ After a rejection, further identical attempts from that block in the same chain 
 - Only block states are compared; entity changes are not part of the snapshot.
 - `setBlock` calls with no update flags (e.g. structure placement, flags `2|16`) are recorded but never rejected — they cannot cascade.
 - **Unjudged entry points.** Block changes during chunk generation / structure placement, and any mod-driven `setBlock` outside the hooked entries, run outside a chain and are never judged; their cascades fall back to vanilla behavior (silent 512-update skip or crash, depending on game version). Console/RCON commands, `/schedule`d and `/function` commands, random ticks and precipitation *are* judged (command and chunk-tick chains), as are command-block mode switching and the commands a command block runs.
-- **Mid-chain exceptions.** If Vanilla or another mod catches  an exception inside a chain, the rest of that chain may run with stale update-context tags. That can delay a rejection by a few loop rounds — it does not disable the rule, and the per-chain caps bound the cost.
+- **Mid-chain exceptions.** If Vanilla or another mod catches an exception inside a chain, the rest of that chain may run with stale update-context tags. That can delay a rejection by a few loop rounds — it does not disable the rule, and the per-chain caps bound the cost.
 
 ## Commands & config
 
 `/superko` (permission level 2):
 
 | Command | Effect |
-|---|---|
+| --- | --- |
 | `/superko on` / `off` | enable / disable |
 | `/superko status` | current state, plus counters: chains started / judged / recorded / rejected setBlocks, and the last ended chain's touched/snapshot counts (they grow while a chain records) |
 | `/superko log <none\|console\|broadcast\|debug>` | rejected actions go to the server log (default `console`); `broadcast` also sends them to online operators; `debug` additionally traces every judged and recorded `setBlock` |
@@ -53,7 +53,7 @@ Settings persist in `config/superko.json`. Default: **enabled**, console logging
 
 A rejection looks like this:
 
-```
+```text
 [Superko] Rejected setBlock at (-88, 56, 213) [minecraft:overworld] during player packet chain:
 ctx=self, flags=11, newStateId=4272 — would recreate the configuration of moment #37 (same action);
 superko (global sameness) detected.
@@ -72,7 +72,7 @@ At the `debug` level every judged change is traced (`setBlock (x,y,z) old->new c
 
 Requires Gradle 9+ (the wrapper is included; its distribution URL points at the Tencent mirror — switch `gradle/wrapper/gradle-wrapper.properties` back to `services.gradle.org` if you build elsewhere). No JDK 17 toolchain needed for building; the mod targets Java 17.
 
-```
+```shell
 gradlew build     # jar: versions/1.19.4/build/libs/superko-<version>.jar
 gradlew test      # pure-JVM unit tests of the judgment core
 ```
@@ -119,14 +119,14 @@ Version management is set up with [Stonecutter](https://stonecutter.kikugie.dev/
 - 只比较方块状态；实体的创建/移除/更改不进快照。
 - 不带更新 flag 的 `setBlock`（如结构放置，flags `2|16`）只记录、不拒绝——它们无法形成瞬时循环。
 - **未判定的入口。** 区块生成 / 结构放置期间的改方块，以及任何在所挂钩入口之外由 mod 驱动的 `setBlock`，不在链内运行、不会被判定，其更新级联回落原版行为（按游戏版本表现为 512 深度静默跳略或崩服）。控制台 / RCON 命令、`/schedule` 与 `/function` 命令、随机刻与降水**会**判定（命令链、区块刻链）；命令方块的模式切换及其执行的命令同样会判定。
-- **链内异常。**若原版或其它 mod 捕获了链内异常，该链剩余部分可能在失真的更新上下文标签下继续判定——表现为拦截可能推迟数轮循环，规则不会因此失效，且单链性能上限会兜住开销。
+- **链内异常。** 若原版或其它 mod 捕获了链内异常，该链剩余部分可能在失真的更新上下文标签下继续判定——表现为拦截可能推迟数轮循环，规则不会因此失效，且单链性能上限会兜住开销。
 
 ## 命令与配置
 
 `/superko`（权限等级 2）：
 
 | 命令 | 作用 |
-|---|---|
+| --- | --- |
 | `/superko on` / `off` | 开启 / 关闭 |
 | `/superko status` | 当前状态与计数：链数 / 判定数 / 落盘数 / 拒绝数，以及上一条链的触及方块与快照数（链在记录时它们会增长） |
 | `/superko log <none\|console\|broadcast\|debug>` | 拦截记录写入服务器日志（默认 `console` 仅控制台）；`broadcast` 同时发给在线 OP；`debug` 会把每个判定与落盘的 `setBlock` 逐条跟踪 |
@@ -138,7 +138,7 @@ Version management is set up with [Stonecutter](https://stonecutter.kikugie.dev/
 
 一次拦截长这样：
 
-```
+```text
 [Superko] Rejected setBlock at (-88, 56, 213) [minecraft:overworld] during player packet chain:
 ctx=self, flags=11, newStateId=4272 — would recreate the configuration of moment #37 (same action);
 superko (global sameness) detected.
@@ -157,7 +157,7 @@ superko (global sameness) detected.
 
 需要 Gradle 9+（已带 wrapper；发行包地址用的是腾讯镜像——在其它网络环境构建时把 `gradle/wrapper/gradle-wrapper.properties` 换回 `services.gradle.org` 即可）。构建无需 JDK 17 工具链，mod 目标为 Java 17。
 
-```
+```shell
 gradlew build     # 产物：versions/1.19.4/build/libs/superko-<version>.jar
 gradlew test      # 判定核心的纯 JVM 单元测试
 ```
