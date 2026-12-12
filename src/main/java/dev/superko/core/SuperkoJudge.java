@@ -26,6 +26,7 @@ public final class SuperkoJudge {
 
     private static final ThreadLocal<ArrayDeque<Scope>> CHAINS = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<CtxStack> CONTEXTS = ThreadLocal.withInitial(CtxStack::new);
+    private static final ThreadLocal<ShapeTraversal> SHAPE_TRAVERSAL = ThreadLocal.withInitial(ShapeTraversal::new);
     /**
      * Per-call write marks, LIFO. The HEAD judge pushes one for every change that will reach
      * the post-write record hook; the record hook pops the mark belonging to its own call.
@@ -88,6 +89,47 @@ public final class SuperkoJudge {
         }
     }
 
+    /**
+     * Shape-update traversal state for the pre-1.19 updater. Vanilla 1.16.5–1.18.2 does
+     * not queue shape updates: {@code BlockStateBase.updateNeighbourShapes} calls
+     * {@code updateShape} for a face and then immediately applies the result. The legacy
+     * mixins record the face during {@code updateShape} and tag the following
+     * {@code Block.updateOrDestroy} with it. Kept in the version-independent core so the
+     * mixins only make simple calls.
+     */
+    static final class ShapeTraversal {
+        int depth;
+        int lastDirection = -1;
+        int[] savedDirections = new int[4];
+
+        void enter() {
+            if (depth == savedDirections.length) {
+                savedDirections = Arrays.copyOf(savedDirections, depth * 2);
+            }
+            savedDirections[depth++] = lastDirection;
+        }
+
+        void exit() {
+            if (depth > 0) {
+                lastDirection = savedDirections[--depth];
+            }
+        }
+
+        void note(int direction) {
+            if (depth > 0 && direction >= 0) {
+                lastDirection = direction;
+            }
+        }
+
+        boolean active() {
+            return depth > 0 && lastDirection >= 0;
+        }
+
+        int context() {
+            return UpdateContext.SHAPE_BASE + lastDirection;
+        }
+    }
+
     // ---- chain boundaries (called from mixins) ----
 
     public static void beginChain(ChainType type, String origin) {
@@ -128,6 +170,9 @@ public final class SuperkoJudge {
     private static void resetCallState() {
         MARKS.get().clear();
         COMMAND_OWNED.get().clear();
+        ShapeTraversal shape = SHAPE_TRAVERSAL.get();
+        shape.depth = 0;
+        shape.lastDirection = -1;
     }
 
     // ---- per-call write marks (called from the hooks layer) ----
@@ -191,6 +236,28 @@ public final class SuperkoJudge {
 
     public static int currentContext() {
         return CONTEXTS.get().top();
+    }
+
+    // ---- legacy shape-update traversal (1.16.5–1.18.2 mixins) ----
+
+    public static void enterShapeTraversal() {
+        SHAPE_TRAVERSAL.get().enter();
+    }
+
+    public static void exitShapeTraversal() {
+        SHAPE_TRAVERSAL.get().exit();
+    }
+
+    public static void noteShapeDirection(int direction) {
+        SHAPE_TRAVERSAL.get().note(direction);
+    }
+
+    public static boolean inShapeUpdate() {
+        return SHAPE_TRAVERSAL.get().active();
+    }
+
+    public static int shapeContext() {
+        return SHAPE_TRAVERSAL.get().context();
     }
 
     // ---- setBlock judgment (called from the Level.setBlock hook) ----

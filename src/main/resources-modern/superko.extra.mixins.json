@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "dev.superko.mixin",
+  "compatibilityLevel": "${mixin_compat}",
+  "minVersion": "0.8",
+  "mixins": [
+    "CollectingNeighborUpdaterMixin_ctx",
+    "CollectingNeighborUpdaterShapeUpdateMixin_ctx",
+    "InstantNeighborUpdaterMixin_ctx"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

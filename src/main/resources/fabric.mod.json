@@ -14,11 +14,12 @@
     ]
   },
   "mixins": [
-    "superko.mixins.json"
+    "superko.mixins.json",
+    "superko.extra.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.14.21",
-    "minecraft": "=1.19.4",
-    "java": ">=17"
+    "fabricloader": "${loader}",
+    "minecraft": "=${minecraft}",
+    "java": ">=${java}"
   }
 }

@@ -1,20 +1,17 @@
 package dev.superko;
 
+import dev.superko.compat.ComponentCompat;
 import dev.superko.compat.TisInstantUpdaterCompat;
 import dev.superko.config.SuperkoConfig;
 import dev.superko.core.SuperkoLog;
 import dev.superko.core.UpdateContext;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public class SuperkoMod implements ModInitializer {
     public static final String MOD_ID = "superko";
-    public static final Logger LOGGER = LoggerFactory.getLogger("Superko");
 
     private static volatile MinecraftServer server;
 
@@ -28,14 +25,14 @@ public class SuperkoMod implements ModInitializer {
     }
 
     /**
-     * Console output goes to SLF4J; the "broadcast" level additionally sends the message
-     * to online operators. The server reference is resolved lazily so no extra mixin is
-     * needed for it.
+     * Console output goes through the version-appropriate logger; the "broadcast" level
+     * additionally sends the message to online operators. The server reference is
+     * resolved lazily so no extra mixin is needed for it.
      */
     public static final SuperkoLog.Sink LOG_SINK = new SuperkoLog.Sink() {
         @Override
         public void console(String message) {
-            LOGGER.info("{}", message);
+            SuperkoLogger.LOGGER.info("{}", message);
         }
 
         @Override
@@ -44,7 +41,11 @@ public class SuperkoMod implements ModInitializer {
             if (srv != null) {
                 for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
                     if (player.hasPermissions(2)) {
-                        player.sendSystemMessage(Component.literal(message));
+                        //? if >=1.19 {
+                        player.sendSystemMessage(ComponentCompat.literal(message));
+                        //?} else {
+                        /*player.sendMessage(ComponentCompat.literal(message), net.minecraft.Util.NIL_UUID);
+                        *///?}
                     }
                 }
             }
@@ -63,8 +64,9 @@ public class SuperkoMod implements ModInitializer {
             return "self";
         });
         SuperkoConfig.load();
+        //? if >=1.19
         TisInstantUpdaterCompat.logAdvice();
-        LOGGER.info("[Superko] initialized (enabled={}, logLevel={})",
+        SuperkoLogger.LOGGER.info("[Superko] initialized (enabled={}, logLevel={})",
                 SuperkoConfig.get().enabled, SuperkoConfig.get().logLevel);
     }
 }

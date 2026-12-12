@@ -2,7 +2,9 @@ package dev.superko.mixin;
 
 import dev.superko.core.ChainType;
 import dev.superko.core.SuperkoJudge;
+//? if >=1.19 {
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+//?}
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
@@ -96,6 +98,7 @@ public abstract class ServerGamePacketListenerMixin_chain {
         superko$end();
     }
 
+    //? if >=1.19 {
     @Inject(method = "handleChatCommand", at = @At("HEAD"))
     private void superko$beginChatCommand(ServerboundChatCommandPacket packet, CallbackInfo ci) {
         superko$begin();
@@ -105,6 +108,20 @@ public abstract class ServerGamePacketListenerMixin_chain {
     private void superko$endChatCommand(ServerboundChatCommandPacket packet, CallbackInfo ci) {
         superko$end();
     }
+    //?} else {
+    /*// Before 1.19 chat commands arrive through handleChat -> the private, unique
+    // handleCommand(String) funnel; there is no ServerboundChatCommandPacket. Hooking
+    // handleCommand avoids the overloaded handleChat and only runs on the server thread.
+    @Inject(method = "handleCommand(Ljava/lang/String;)V", at = @At("HEAD"))
+    private void superko$beginChatCommand(String command, CallbackInfo ci) {
+        superko$begin();
+    }
+
+    @Inject(method = "handleCommand(Ljava/lang/String;)V", at = @At("RETURN"))
+    private void superko$endChatCommand(String command, CallbackInfo ci) {
+        superko$end();
+    }
+    *///?}
 
     @Inject(method = "handleSetCommandBlock", at = @At("HEAD"))
     private void superko$beginSetCommandBlock(ServerboundSetCommandBlockPacket packet, CallbackInfo ci) {

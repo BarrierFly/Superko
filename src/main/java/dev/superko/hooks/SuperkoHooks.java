@@ -27,7 +27,7 @@ public final class SuperkoHooks {
      * @return true when the change must be rejected (the mixin cancels the setBlock)
      */
     public static boolean judgeSetBlock(Level level, BlockPos pos, BlockState newState, int flags) {
-        if (level.isClientSide || !SuperkoJudge.enabled) {
+        if (level.isClientSide() || !SuperkoJudge.enabled) {
             return false;
         }
         BlockState oldState = level.getBlockState(pos);

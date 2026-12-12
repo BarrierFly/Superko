@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "dev.superko.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "${mixin_compat}",
   "minVersion": "0.8",
   "mixins": [
     "LevelMixin_setBlock",
@@ -9,9 +9,6 @@
     "ServerLevelMixin_chain",
     "ServerLevelMixin_entityTick",
     "ServerGamePacketListenerMixin_chain",
-    "CollectingNeighborUpdaterMixin_ctx",
-    "CollectingNeighborUpdaterShapeUpdateMixin_ctx",
-    "InstantNeighborUpdaterMixin_ctx",
     "CommandsMixin",
     "MinecraftServerMixin"
   ],

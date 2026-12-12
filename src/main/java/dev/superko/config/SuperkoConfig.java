@@ -2,18 +2,22 @@ package dev.superko.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import dev.superko.SuperkoLogger;
 import dev.superko.SuperkoMod;
+import dev.superko.compat.RegistryCompat;
 import dev.superko.core.SuperkoJudge;
 import dev.superko.core.SuperkoLog;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -30,7 +34,7 @@ public final class SuperkoConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static SuperkoConfig instance = new SuperkoConfig();
-    private static volatile Set<String> exempt = Set.of();
+    private static volatile Set<String> exempt = Collections.emptySet();
 
     private SuperkoConfig() {
     }
@@ -43,7 +47,8 @@ public final class SuperkoConfig {
         Path path = configPath();
         try {
             if (Files.exists(path)) {
-                SuperkoConfig read = GSON.fromJson(Files.readString(path), SuperkoConfig.class);
+                SuperkoConfig read = GSON.fromJson(
+                        new String(Files.readAllBytes(path), StandardCharsets.UTF_8), SuperkoConfig.class);
                 instance = read != null ? read : new SuperkoConfig();
                 instance.normalize();
             } else {
@@ -51,7 +56,7 @@ public final class SuperkoConfig {
                 save();
             }
         } catch (Exception e) {
-            SuperkoMod.LOGGER.error("[Superko] Failed to read superko.json, using defaults", e);
+            SuperkoLogger.LOGGER.error("[Superko] Failed to read superko.json, using defaults", e);
             instance = new SuperkoConfig();
         }
         apply();
@@ -59,9 +64,9 @@ public final class SuperkoConfig {
 
     /**
      * Gson only fills the fields present in the JSON; an explicit {@code null} lands in the
-     * field as null. {@link #apply()} would throw on those (Set.copyOf rejects null lists
-     * and null elements), and that would escape load()'s defaults-on-error catch and abort
-     * mod init — so sanitize the deserialized instance before anything reads it.
+     * field as null. {@link #apply()} would then build the exempt set from invalid entries,
+     * and an exception escaping there would bypass load()'s defaults-on-error catch and
+     * abort mod init — so sanitize the deserialized instance before anything reads it.
      */
     private void normalize() {
         if (logLevel == null) {
@@ -77,25 +82,29 @@ public final class SuperkoConfig {
     public static synchronized void save() {
         try {
             Files.createDirectories(configPath().getParent());
-            Files.writeString(configPath(), GSON.toJson(instance));
+            Files.write(configPath(), GSON.toJson(instance).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            SuperkoMod.LOGGER.error("[Superko] Failed to write superko.json", e);
+            SuperkoLogger.LOGGER.error("[Superko] Failed to write superko.json", e);
         }
     }
 
     public static void apply() {
         SuperkoJudge.enabled = instance.enabled;
         SuperkoLog.configure(parseLogLevel(instance.logLevel), SuperkoMod.LOG_SINK);
-        exempt = Set.copyOf(instance.exemptBlocks);
+        exempt = Collections.unmodifiableSet(new HashSet<>(instance.exemptBlocks));
     }
 
     private static int parseLogLevel(String s) {
-        return switch (s == null ? "" : s.toLowerCase(Locale.ROOT)) {
-            case "none" -> SuperkoLog.LEVEL_NONE;
-            case "broadcast" -> SuperkoLog.LEVEL_BROADCAST;
-            case "debug" -> SuperkoLog.LEVEL_DEBUG;
-            default -> SuperkoLog.LEVEL_CONSOLE;
-        };
+        switch (s == null ? "" : s.toLowerCase(Locale.ROOT)) {
+            case "none":
+                return SuperkoLog.LEVEL_NONE;
+            case "broadcast":
+                return SuperkoLog.LEVEL_BROADCAST;
+            case "debug":
+                return SuperkoLog.LEVEL_DEBUG;
+            default:
+                return SuperkoLog.LEVEL_CONSOLE;
+        }
     }
 
     public static void setEnabled(boolean on) {
@@ -111,13 +120,13 @@ public final class SuperkoConfig {
     }
 
     public static boolean isExempt(Block block) {
-        return exempt.contains(BuiltInRegistries.BLOCK.getKey(block).toString());
+        return exempt.contains(RegistryCompat.keyOf(block).toString());
     }
 
     /** Adds a block id ("minecraft:piston" or "piston"); false if unknown or already present. */
     public static boolean addExempt(String id) {
         ResourceLocation rl = parseBlockId(id);
-        if (rl == null || !BuiltInRegistries.BLOCK.containsKey(rl)) {
+        if (rl == null || !RegistryCompat.containsBlock(rl)) {
             return false;
         }
         String key = rl.toString();
@@ -146,7 +155,7 @@ public final class SuperkoConfig {
     }
 
     public static List<String> exemptList() {
-        return List.copyOf(instance.exemptBlocks);
+        return Collections.unmodifiableList(new ArrayList<>(instance.exemptBlocks));
     }
 
     public static ResourceLocation parseBlockId(String id) {

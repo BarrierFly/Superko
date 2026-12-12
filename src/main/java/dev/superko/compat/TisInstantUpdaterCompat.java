@@ -1,6 +1,6 @@
 package dev.superko.compat;
 
-import dev.superko.SuperkoMod;
+import dev.superko.SuperkoLogger;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -28,11 +28,11 @@ public final class TisInstantUpdaterCompat {
         }
         Boolean ruleOn = readRule();
         if (ruleOn == null) {
-            SuperkoMod.LOGGER.info("[Superko] Carpet-TIS-Addition detected. Enabling instantBlockUpdaterReintroduced is recommended: it keeps update chains instant (recursive), and superko is fully compatible with it.");
+            SuperkoLogger.LOGGER.info("[Superko] Carpet-TIS-Addition detected. Enabling instantBlockUpdaterReintroduced is recommended: it keeps update chains instant (recursive), and superko is fully compatible with it.");
         } else if (ruleOn) {
-            SuperkoMod.LOGGER.info("[Superko] Carpet-TIS-Addition detected with instantBlockUpdaterReintroduced=on; update chains are instant/recursive and fully covered by superko.");
+            SuperkoLogger.LOGGER.info("[Superko] Carpet-TIS-Addition detected with instantBlockUpdaterReintroduced=on; update chains are instant/recursive and fully covered by superko.");
         } else {
-            SuperkoMod.LOGGER.info("[Superko] Carpet-TIS-Addition detected with instantBlockUpdaterReintroduced=off; superko covers the vanilla manual-stack chains as-is.");
+            SuperkoLogger.LOGGER.info("[Superko] Carpet-TIS-Addition detected with instantBlockUpdaterReintroduced=off; superko covers the vanilla manual-stack chains as-is.");
         }
     }
 
