@@ -42,18 +42,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerMixin_chain {
     @Shadow
+    //? if <1.21.11 {
     @Final
+    //?}
     public ServerPlayer player;
 
+    private net.minecraft.world.level.Level superko$level() {
+        //? if >=1.20 {
+        /*return this.player.level();
+        *///?} else {
+        return this.player.getLevel();
+        //?}
+    }
+
     private void superko$begin() {
-        if (this.player.getLevel().getServer().isSameThread()) {
-            SuperkoJudge.beginChain(ChainType.PACKET,
-                    this.player.getLevel().dimension().location().toString());
+        if (this.superko$level().getServer().isSameThread()) {
+            //? if >=1.21.11 {
+            /*String origin = this.superko$level().dimension().identifier().toString();
+            *///?} else {
+            String origin = this.superko$level().dimension().location().toString();
+            //?}
+            SuperkoJudge.beginChain(ChainType.PACKET, origin);
         }
     }
 
     private void superko$end() {
-        if (this.player.getLevel().getServer().isSameThread()) {
+        if (this.superko$level().getServer().isSameThread()) {
             SuperkoJudge.endChain();
         }
     }

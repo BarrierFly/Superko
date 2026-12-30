@@ -30,8 +30,12 @@ public abstract class LevelMixin_blockEntities {
     @Inject(method = "tickBlockEntities", at = @At(value = "INVOKE", target = TICK_INVOKE))
     private void superko$beginBlockEntityTick(CallbackInfo ci) {
         if (!((Level) (Object) this).isClientSide()) {
-            SuperkoJudge.beginChain(ChainType.BLOCK_ENTITY_TICK,
-                    ((Level) (Object) this).dimension().location().toString());
+            //? if >=1.21.11 {
+            /*String origin = ((Level) (Object) this).dimension().identifier().toString();
+            *///?} else {
+            String origin = ((Level) (Object) this).dimension().location().toString();
+            //?}
+            SuperkoJudge.beginChain(ChainType.BLOCK_ENTITY_TICK, origin);
         }
     }
 

@@ -45,6 +45,19 @@ public abstract class CommandsMixin {
         this.dispatcher.register(SuperkoCommands.build());
     }
 
+    //? if >=1.21.11 {
+    /*@Inject(method = "performCommand", at = @At("HEAD"))
+    private void superko$beginCommand(ParseResults<CommandSourceStack> parseResults, String command,
+                                      CallbackInfo ci) {
+        SuperkoHooks.beginCommandChain(parseResults.getContext().getSource());
+    }
+
+    @Inject(method = "performCommand", at = @At("RETURN"))
+    private void superko$endCommand(ParseResults<CommandSourceStack> parseResults, String command,
+                                    CallbackInfo ci) {
+        SuperkoHooks.endCommandChain();
+    }
+    *///?} else {
     @Inject(method = "performCommand", at = @At("HEAD"))
     private void superko$beginCommand(ParseResults<CommandSourceStack> parseResults, String command,
                                       CallbackInfoReturnable<Integer> cir) {
@@ -56,6 +69,7 @@ public abstract class CommandsMixin {
                                     CallbackInfoReturnable<Integer> cir) {
         SuperkoHooks.endCommandChain();
     }
+    //?}
     //?} else {
     /*@Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;)V", at = @At("TAIL"))
     private void superko$register(Commands.CommandSelection selection, CallbackInfo ci) {

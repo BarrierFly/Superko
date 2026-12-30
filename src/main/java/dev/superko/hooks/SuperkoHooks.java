@@ -18,7 +18,11 @@ public final class SuperkoHooks {
 
     /** Log origin label for a server level, shared by the chain-boundary mixins. */
     public static String originOf(ServerLevel level) {
+        //? if >=1.21.11 {
+        /*return level.dimension().identifier().toString();
+        *///?} else {
         return level.dimension().location().toString();
+        //?}
     }
 
     /**

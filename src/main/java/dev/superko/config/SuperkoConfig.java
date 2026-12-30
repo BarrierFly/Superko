@@ -8,7 +8,11 @@ import dev.superko.compat.RegistryCompat;
 import dev.superko.core.SuperkoJudge;
 import dev.superko.core.SuperkoLog;
 import net.fabricmc.loader.api.FabricLoader;
+//? if >=1.21.11 {
+/*import net.minecraft.resources.Identifier;
+*///?} else {
 import net.minecraft.resources.ResourceLocation;
+//?}
 import net.minecraft.world.level.block.Block;
 
 import java.io.IOException;
@@ -125,7 +129,11 @@ public final class SuperkoConfig {
 
     /** Adds a block id ("minecraft:piston" or "piston"); false if unknown or already present. */
     public static boolean addExempt(String id) {
+        //? if >=1.21.11 {
+        /*Identifier rl = parseBlockId(id);
+        *///?} else {
         ResourceLocation rl = parseBlockId(id);
+        //?}
         if (rl == null || !RegistryCompat.containsBlock(rl)) {
             return false;
         }
@@ -141,7 +149,11 @@ public final class SuperkoConfig {
 
     /** Removes a block id; false if it was not on the list. */
     public static boolean removeExempt(String id) {
+        //? if >=1.21.11 {
+        /*Identifier rl = parseBlockId(id);
+        *///?} else {
         ResourceLocation rl = parseBlockId(id);
+        //?}
         if (rl == null) {
             return false;
         }
@@ -158,9 +170,17 @@ public final class SuperkoConfig {
         return Collections.unmodifiableList(new ArrayList<>(instance.exemptBlocks));
     }
 
+    //? if >=1.21.11 {
+    /*public static Identifier parseBlockId(String id) {
+    *///?} else {
     public static ResourceLocation parseBlockId(String id) {
+    //?}
         String withNs = id.indexOf(':') >= 0 ? id : "minecraft:" + id;
+        //? if >=1.21.11 {
+        /*return Identifier.tryParse(withNs);
+        *///?} else {
         return ResourceLocation.tryParse(withNs);
+        //?}
     }
 
     private static Path configPath() {

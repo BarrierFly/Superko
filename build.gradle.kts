@@ -19,6 +19,8 @@ val minecraftVersion = stonecutter.current.version
 val legacy = !stonecutter.eval(minecraftVersion, ">=1.19")
 val variant = if (legacy) "legacy" else "modern"
 val javaTarget = when {
+    stonecutter.eval(minecraftVersion, ">=26.3") -> 25
+    stonecutter.eval(minecraftVersion, ">=1.21") -> 21
     stonecutter.eval(minecraftVersion, ">=1.18") -> 17
     stonecutter.eval(minecraftVersion, ">=1.17") -> 16
     else -> 8
@@ -30,8 +32,8 @@ val loaderRange = ">=0.14.21"
 java {
     // The test sources use records and run on the Gradle JVM regardless of the game target.
     // Main compilation is pinned per version through options.release below.
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.toVersion(maxOf(17, javaTarget))
+    targetCompatibility = JavaVersion.toVersion(maxOf(17, javaTarget))
 }
 
 loom {
@@ -52,7 +54,10 @@ loom {
 // Classes that can only exist in one updater generation (modern neighbor updaters vs. the
 // legacy Level.neighborChanged/shape-update hooks) live in a variant source directory so
 // the other version never has to compile mixins against missing classes.
+// Variant resources are source-set resources (not just a processResources `from`) so that
+// Loom's MixinRefmapService sees every mixin config and injects the refmap into all of them.
 sourceSets.main.get().java.srcDir(rootProject.file("src/main/java-$variant"))
+sourceSets.main.get().resources.srcDir(rootProject.file("src/main/resources-$variant"))
 
 dependencies {
     minecraft("com.mojang:minecraft:${property("deps.minecraft")}")
@@ -79,9 +84,6 @@ tasks.compileTestJava {
 
 tasks.processResources {
     filteringCharset = "UTF-8"
-    // The extra mixin config lists the version-specific mixin classes; only one variant
-    // directory is packaged, so the other generation's classes never get referenced.
-    from(rootProject.file("src/main/resources-$variant"))
     inputs.property("version", project.version)
     inputs.property("minecraft", minecraftVersion)
     inputs.property("java", javaTarget)

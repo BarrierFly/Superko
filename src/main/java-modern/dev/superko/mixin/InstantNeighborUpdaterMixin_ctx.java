@@ -7,6 +7,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+//? if >=1.21.11 {
+/*import net.minecraft.world.level.redstone.Orientation;
+*///?}
 import net.minecraft.world.level.redstone.InstantNeighborUpdater;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,6 +37,21 @@ public abstract class InstantNeighborUpdaterMixin_ctx {
         SuperkoJudge.popContext();
     }
 
+    //? if >=1.21.11 {
+    /*@Inject(method = "neighborChanged(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/redstone/Orientation;Z)V",
+            at = @At("HEAD"))
+    private void superko$pushNeighborContext(BlockState state, BlockPos pos, Block neighborBlock,
+                                             Orientation orientation, boolean movedByPiston, CallbackInfo ci) {
+        SuperkoJudge.pushContext(UpdateContext.NEIGHBOR);
+    }
+
+    @Inject(method = "neighborChanged(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/redstone/Orientation;Z)V",
+            at = @At("RETURN"))
+    private void superko$popNeighborContext(BlockState state, BlockPos pos, Block neighborBlock,
+                                            Orientation orientation, boolean movedByPiston, CallbackInfo ci) {
+        SuperkoJudge.popContext();
+    }
+    *///?} else {
     @Inject(method = "neighborChanged(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos;Z)V",
             at = @At("HEAD"))
     private void superko$pushNeighborContext(BlockState state, BlockPos pos, Block neighborBlock,
@@ -47,4 +65,5 @@ public abstract class InstantNeighborUpdaterMixin_ctx {
                                             BlockPos neighborPos, boolean movedByPiston, CallbackInfo ci) {
         SuperkoJudge.popContext();
     }
+    //?}
 }

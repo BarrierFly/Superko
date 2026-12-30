@@ -9,6 +9,9 @@ import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+//? if >=1.21.11 {
+/*import net.minecraft.server.permissions.Permissions;
+*///?}
 
 public class SuperkoMod implements ModInitializer {
     public static final String MOD_ID = "superko";
@@ -40,7 +43,11 @@ public class SuperkoMod implements ModInitializer {
             MinecraftServer srv = server;
             if (srv != null) {
                 for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
+                    //? if >=1.21.11 {
+                    /*if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+                    *///?} else {
                     if (player.hasPermissions(2)) {
+                    //?}
                         //? if >=1.19 {
                         player.sendSystemMessage(ComponentCompat.literal(message));
                         //?} else {
