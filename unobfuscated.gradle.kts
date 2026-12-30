@@ -2,18 +2,20 @@ plugins {
     id("net.fabricmc.fabric-loom")
 }
 
+val minecraftVersion = stonecutter.current.version
+
 group = property("maven.group") as String
 version = property("mod.version") as String
 
 base {
-    archivesName.set(property("mod.id") as String)
+    // Release jar names carry the Minecraft version: superko-mc<minecraft>-<mod version>.jar
+    archivesName.set("${property("mod.id")}-mc$minecraftVersion")
 }
 
 repositories {
     mavenCentral()
 }
 
-val minecraftVersion = stonecutter.current.version
 // 1.19.4 has the collecting/instant neighbor updaters; older versions recurse directly
 // and are tagged on Level.neighborChanged / BlockStateBase.updateNeighbourShapes instead.
 val legacy = !stonecutter.eval(minecraftVersion, ">=1.19")

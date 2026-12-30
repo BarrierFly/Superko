@@ -8,3 +8,4 @@ run/
 *.iws
 .DS_Store
 classes/
+dist/

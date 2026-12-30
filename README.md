@@ -76,11 +76,11 @@ Stonecutter keeps the shared source in the active version's state, so select the
 
 ```shell
 gradlew "Set active project to 1.18.2"
-gradlew :1.18.2:build      # jar: versions/1.18.2/build/libs/superko-<version>.jar
+gradlew :1.18.2:build      # jar: versions/1.18.2/build/libs/superko-mc1.18.2-<version>.jar
 gradlew :1.18.2:test       # pure-JVM unit tests of the judgment core
 ```
 
-Repeat with `1.16.5`, `1.17.1`, `1.19.4`, `1.20.1`, `1.21.11` or `26.3` for the other jars. 1.16.5–1.21.11 are remapped builds using Loom's official Mojang mappings; 26.3 is an unobfuscated distribution built by `unobfuscated.gradle.kts` with the no-remap Loom plugin and therefore has no refmap. In every remapped jar both `superko.mixins.json` and `superko.extra.mixins.json` reference the generated `superko-refmap.json`. Version management is set up with [Stonecutter](https://stonecutter.kikugie.dev/); the core is version-independent and only the mixins/hook points are version-specific (the 1.19.4+ updater mixins live in `src/main/java-modern`, the 1.16.5–1.18.2 context mixins in `src/main/java-legacy`).
+Repeat with `1.16.5`, `1.17.1`, `1.19.4`, `1.20.1`, `1.21.11` or `26.3` for the other jars. To build every version (unit tests included) and collect all release jars in `dist/` (gitignored), run `gradlew dist`; the files are named `superko-mc<Minecraft version>-<mod version>.jar` (e.g. `dist/superko-mc1.19.4-0.5.0.jar`). 1.16.5–1.21.11 are remapped builds using Loom's official Mojang mappings; 26.3 is an unobfuscated distribution built by `unobfuscated.gradle.kts` with the no-remap Loom plugin and therefore has no refmap. In every remapped jar both `superko.mixins.json` and `superko.extra.mixins.json` reference the generated `superko-refmap.json`. Version management is set up with [Stonecutter](https://stonecutter.kikugie.dev/); the core is version-independent and only the mixins/hook points are version-specific (the 1.19.4+ updater mixins live in `src/main/java-modern`, the 1.16.5–1.18.2 context mixins in `src/main/java-legacy`).
 
 ## License
 
@@ -164,11 +164,11 @@ Stonecutter 会把共享源码保持为"当前激活版本"的状态，所以构
 
 ```shell
 gradlew "Set active project to 1.18.2"
-gradlew :1.18.2:build      # 产物：versions/1.18.2/build/libs/superko-<version>.jar
+gradlew :1.18.2:build      # 产物：versions/1.18.2/build/libs/superko-mc1.18.2-<version>.jar
 gradlew :1.18.2:test       # 判定核心的纯 JVM 单元测试
 ```
 
-其余版本把 `1.18.2` 换成 `1.16.5`、`1.17.1`、`1.19.4`、`1.20.1`、`1.21.11` 或 `26.3` 即可。1.16.5–1.21.11 使用 Loom 的官方 Mojang 映射重映射构建；26.3 是无混淆发行版，由 `unobfuscated.gradle.kts` 使用无重映射的 Loom 插件构建，因此不带 refmap。所有重映射版本的 jar 中 `superko.mixins.json` 与 `superko.extra.mixins.json` 都引用生成的 `superko-refmap.json`。多版本管理基于 [Stonecutter](https://stonecutter.kikugie.dev/)：core 与版本无关，只有 mixin 与注入点是版本相关的（1.19.4+ 的更新器 mixin 在 `src/main/java-modern`，1.16.5–1.18.2 的上下文 mixin 在 `src/main/java-legacy`）。
+其余版本把 `1.18.2` 换成 `1.16.5`、`1.17.1`、`1.19.4`、`1.20.1`、`1.21.11` 或 `26.3` 即可。要一次构建全部版本（含单元测试）并把发布 jar 集中到 `dist/`（已加入 `.gitignore`），运行 `gradlew dist`；文件名为 `superko-mc<Minecraft 版本>-<mod 版本>.jar`（例如 `dist/superko-mc1.19.4-0.5.0.jar`）。1.16.5–1.21.11 使用 Loom 的官方 Mojang 映射重映射构建；26.3 是无混淆发行版，由 `unobfuscated.gradle.kts` 使用无重映射的 Loom 插件构建，因此不带 refmap。所有重映射版本的 jar 中 `superko.mixins.json` 与 `superko.extra.mixins.json` 都引用生成的 `superko-refmap.json`。多版本管理基于 [Stonecutter](https://stonecutter.kikugie.dev/)：core 与版本无关，只有 mixin 与注入点是版本相关的（1.19.4+ 的更新器 mixin 在 `src/main/java-modern`，1.16.5–1.18.2 的上下文 mixin 在 `src/main/java-legacy`）。
 
 ## 许可证
 
